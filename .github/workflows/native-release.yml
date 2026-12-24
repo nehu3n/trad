@@ -1,0 +1,107 @@
+name: Native runtime release
+on:
+  push:
+    tags: ['runtime-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            library: libtrad_runtime.so
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            library: libtrad_runtime.so
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            library: libtrad_runtime.dylib
+          - os: macos-15
+            target: aarch64-apple-darwin
+            library: libtrad_runtime.dylib
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            library: trad_runtime.dll
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      TRAD_CACHE_DIR: ${{ github.workspace }}/dist/cache
+      HF_HOME: ${{ github.workspace }}/dist/hf
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add '${{ matrix.target }}'
+          cmake --version
+      - name: Build the native runtime only
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export RUSTFLAGS='-C target-feature=+crt-static'
+          fi
+          cargo build --locked --release --manifest-path native/Cargo.toml --target '${{ matrix.target }}'
+      - name: Inspect shared library dependencies
+        run: |
+          binary='native/target/${{ matrix.target }}/release/${{ matrix.library }}'
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            ldd "$binary" | tee dependencies.txt
+            if grep -q 'not found' dependencies.txt; then exit 1; fi
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            otool -L "$binary"
+          fi
+      - name: Stage exact runtime and collect license inventory
+        run: |
+          python scripts/runtime-assets.py stage --target '${{ matrix.target }}' \
+            --binary 'native/target/${{ matrix.target }}/release/${{ matrix.library }}' \
+            --out dist/assets --cache dist/cache
+      - name: Smoke-test actual inference and offline reuse
+        run: |
+          cargo test --locked --test runtime_smoke -- --ignored --nocapture
+          TRAD_OFFLINE=1 cargo test --locked --test runtime_smoke -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.target }}
+          path: dist/assets/*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/runtime-v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: dist/assets
+          merge-multiple: true
+      - name: Generate manifest and create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          test "$GITHUB_REF_NAME" = "runtime-v$version"
+          python scripts/runtime-assets.py assemble --out dist/assets
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+            --title "trad native runtime $version" \
+            --notes 'Review native dependencies, licenses, and runtime-checksums.txt before publishing. Never replace an existing versioned runtime asset.' \
+            dist/assets/*

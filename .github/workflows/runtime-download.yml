@@ -1,0 +1,32 @@
+name: Published runtime download smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      TRAD_CACHE_DIR: ${{ github.workspace }}/dist/cold-runtime
+      HF_HOME: ${{ github.workspace }}/dist/cold-model
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - name: Check that native code is not a consumer dependency
+        run: |
+          cargo tree --locked -e normal,build > consumer-tree.txt
+          if grep -E '(^|[^a-zA-Z0-9_-])(ct2rs|onednn-src|tokenizers|cxx|cmake|reqwest|hyper) v' consumer-tree.txt; then exit 1; fi
+      - name: Build consumer without native runtime
+        run: cargo build --locked
+      - name: Cold setup downloads official pinned assets
+        run: cargo test --locked --test runtime_smoke -- --ignored --nocapture
+      - name: Cached setup works without downloads
+        run: TRAD_OFFLINE=1 cargo test --locked --test runtime_smoke -- --ignored --nocapture

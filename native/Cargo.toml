@@ -1,0 +1,42 @@
+[package]
+name = "trad-runtime"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+resolver = "3"
+
+[lib]
+name = "trad_runtime"
+crate-type = ["cdylib"]
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+ct2rs = { version = "=0.9.17", default-features = false, features = [
+    "dnnl",
+    "tokenizers",
+] }
+
+[target.'cfg(all(target_os = "linux", target_arch = "aarch64"))'.dependencies]
+ct2rs = { version = "=0.9.17", default-features = false, features = [
+    "ruy",
+    "tokenizers",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ct2rs = { version = "=0.9.17", default-features = false, features = [
+    "ruy",
+    "accelerate",
+    "tokenizers",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+ct2rs = { version = "=0.9.17", default-features = false, features = [
+    "ruy",
+    "tokenizers",
+] }
+
+[profile.release]
+panic = "unwind"
+strip = "debuginfo"

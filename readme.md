@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 * Extremely fast local inference
 * 200+ supported languages
-* Fully offline (no API calls)
+* Fully offline after first setup (no translation API calls)
 * Automatic setup
 * Async-friendly API
 
@@ -44,7 +44,10 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-trad = "0.1"
+trad = "0.2"
+
+# only needed if your application uses the Tokio main/test macros:
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
 ---
