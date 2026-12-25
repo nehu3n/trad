@@ -1,0 +1,35 @@
+name: Rust consumer CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - name: Check and test public crate
+        run: |
+          cargo check --locked --all-targets
+          cargo test --locked --lib
+          cargo test --locked --no-default-features --lib
+          cargo check --locked --no-default-features --features async --lib
+          cargo check --locked --no-default-features --features download --lib
+      - name: Enforce lightweight consumer graph
+        run: |
+          cargo tree --locked -e normal,build > /tmp/trad-tree.txt
+          cat /tmp/trad-tree.txt
+          if grep -E '(^|[^a-zA-Z0-9_-])(ct2rs|onednn-src|tokenizers|cxx|cmake|reqwest|hyper) v' /tmp/trad-tree.txt; then
+            echo 'Unexpected heavy consumer dependency'; exit 1
+          fi
+          cargo tree --locked --no-default-features -e normal,build > /tmp/trad-minimal.txt
+          if grep -E '(^|[^a-zA-Z0-9_-])(tokio|hf-hub|ureq) v' /tmp/trad-minimal.txt; then
+            echo 'Unexpected minimal dependency'; exit 1
+          fi
+      - name: Package without native source
+        run: |
+          cargo package --locked --list | tee /tmp/trad-package.txt
+          if grep -E '^native/' /tmp/trad-package.txt; then exit 1; fi

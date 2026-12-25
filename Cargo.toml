@@ -1,22 +1,42 @@
 [package]
 name = "trad"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
+rust-version = "1.89"
 authors = ["Nehuén <github.com/nehu3n>"]
 description = "🌎 Extremely-fast offline Rust translation library for 200+ languages. CPU-optimized and fully local."
 license = "MIT"
 readme = "readme.md"
 repository = "https://github.com/nehu3n/trad"
 keywords = ["translation", "multilingual", "translator", "cpu", "local"]
+exclude = ["/native", "/scripts", "/.github"]
+
+[features]
+default = ["download", "async"]
+download = ["dep:hf-hub", "dep:ureq"]
+async = ["dep:tokio"]
 
 [dependencies]
-ct2rs = { version = "0.9.17", default-features = false, features = [
-    "dnnl",
-    "tokenizers",
+dirs = "6"
+libloading = "0.8"
+sha2 = "0.10"
+hf-hub = { version = "=0.4.3", default-features = false, features = [
+    "ureq",
+], optional = true }
+ureq = { version = "2.12", default-features = false, features = [
+    "tls",
+], optional = true }
+tokio = { version = "1.49.0", default-features = false, features = [
+    "rt",
+], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1.49.0", default-features = false, features = [
+    "rt-multi-thread",
+    "macros",
 ] }
-hf-hub = { version = "0.4.3", default-features = false, features = [
-    "tokio",
-    "rustls-tls",
-] }
-thiserror = "2.0.18"
-tokio = { version = "1.49.0", features = ["full"] }
+
+[[test]]
+name = "runtime_smoke"
+path = "tests/runtime_smoke.rs"
+required-features = ["download", "async"]
