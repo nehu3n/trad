@@ -1,0 +1,5 @@
+aarch64-apple-darwin aarch64-apple-darwin-libtrad_runtime.dylib 7027312 0a286fbd2aea28efe627d172294b17f820c8b2109bb3f821a62fc09b0d67ff66
+aarch64-unknown-linux-gnu aarch64-unknown-linux-gnu-libtrad_runtime.so 8347328 97883536f1396f8fb695ee715de761ced04915c0d30a1886896f1721598b5243
+x86_64-apple-darwin x86_64-apple-darwin-libtrad_runtime.dylib 7496008 528d5667de6d9553c8cd019364d12ac55bea6c8d99625d97866518de0e3f2496
+x86_64-pc-windows-msvc x86_64-pc-windows-msvc-trad_runtime.dll 7739392 274bc9e32e6a67cfd710ce34951a1e22e873e1b4ac1cb06983f5a54011db6587
+x86_64-unknown-linux-gnu x86_64-unknown-linux-gnu-libtrad_runtime.so 13829688 f5907ce021039af8f969093a33521aee296c751f262ef83245d03013ac6807ac
